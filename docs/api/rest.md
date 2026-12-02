@@ -555,6 +555,18 @@ it, and changing it moves no data. A field comes back with `timeZone` only when 
 { "name": "ocurrido", "label": "Ocurrido", "type": "DATETIME", "timeZone": "America/Lima" }
 ```
 
+`scale` (0 to 20) is how many digits after the point a `DECIMAL` field keeps: every write, through the API or the
+platform (`RecordService`, `upsertAll`, a module), is rounded `HALF_UP` to it, so `"10.125"`, `10.125` and
+`"10.1250"` on a scale-2 field are all stored and answered as `10.13`. A filter is never rounded: it matches what is
+stored. Only a `DECIMAL` field takes one; on any other type, or out of range, `POST` and `PUT` are a `400` naming
+`scale`. On `PUT`, leaving it out keeps it, `-1` clears it, and changing it rewrites no stored value: a record takes the
+new scale the next time it is written. A field comes back with `scale` only when it has one
+([ADR-088](../adr/0088-a-decimal-field-may-declare-its-scale.md)).
+
+```json
+{ "name": "precio", "label": "Precio", "type": "DECIMAL", "scale": 4 }
+```
+
 `audited: false` keeps the field's value out of the audit log: both states of every entry leave it out and name it
 under `_omitted`, and the history answers `omitted` with it (see "Audit and history";
 [ADR-079](../adr/0079-what-a-record-write-leaves-in-the-audit-log.md)). Default `true`; on `PUT`, leaving it out keeps
@@ -658,6 +670,13 @@ with it.
 Creating a relationship builds what it needs: a `RELATION` field with a real foreign key
 (`MANY_TO_ONE`, `ONE_TO_ONE`, `ONE_TO_MANY`) or a join table (`MANY_TO_MANY`). Deleting it removes
 them again.
+
+When `fieldName` names a field the object carrying the key already has, the relationship stands on that field instead
+of making one, as long as it is a `RELATION` to the other end, no other relationship uses it and, for `ONE_TO_ONE`, it
+is `unique`; any other existing field is a `409` saying why. The field keeps what it declares (`required`, its label,
+its values), the relationship answers `"ownsField": false`, and deleting the relationship leaves the field and its
+values where they were. While the relationship stands, deleting the field is a `409`
+([ADR-089](../adr/0089-a-relationship-over-an-existing-relation-field.md)).
 
 `GET /api/objects/{object}/relationships` answers one entry per side the object stands on, ordered by the relationship's
 `label`:

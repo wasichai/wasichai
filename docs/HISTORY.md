@@ -2,6 +2,14 @@
 
 Newest first. Architectural reasoning lives in `docs/adr/`; this file records what shipped.
 
+## 2026-12-02 — DECIMAL scale, and relationships over an existing field
+
+Core `V24` adds `custom_fields.decimal_scale`: a `DECIMAL` field may declare `scale` (0 to 20) on create, update
+(`-1` clears it) and in a declared model, and every write is rounded `HALF_UP` to it; filters are not, and no stored
+value is rewritten. `FieldResponse` carries `scale` only when set. Core `V25` adds `relationships.owns_field`: a
+relationship whose `fieldName` names an existing `RELATION` field to the other end stands on it instead of a `409`,
+answers `"ownsField": false`, and deleting it keeps the field. ADR-088, ADR-089 (issues 206, 207).
+
 ## 2026-11-25 — Spring Boot 4.2.0
 
 Boot `4.1.3` → `4.2.0`, which brings Spring Framework `7.1.0`, Spring Security `7.2.0`, Reactor `2026.0.0` and

@@ -107,6 +107,7 @@ class RelationshipService(
 
         var relationFieldId: UUID? = null
         var joinTable: String? = null
+        var ownsField = true
 
         if (type.usesJoinTable) {
             joinTable = "rel_${name}__${actor.organizationId.toString().replace("-", "").take(8)}"
@@ -124,18 +125,22 @@ class RelationshipService(
                     ?.lowercase()
                     .orEmpty()
                     .ifBlank { referenced.name }
+            // a RELATION field the object already has is adopted, not made again (ADR-089)
+            val existing = fields.findByObject(owner.id).firstOrNull { it.name == fieldName }
             val field =
-                metadata.addRelationField(
-                    owner.name,
-                    FieldRequest(
-                        name = fieldName,
-                        label = request.label.trim(),
-                        type = FieldType.RELATION.name,
-                        unique = type == RelationshipType.ONE_TO_ONE,
-                        relationTarget = referenced.name
+                existing?.also { adoptable(it, owner, referenced, type, actor.organizationId) }
+                    ?: metadata.addRelationField(
+                        owner.name,
+                        FieldRequest(
+                            name = fieldName,
+                            label = request.label.trim(),
+                            type = FieldType.RELATION.name,
+                            unique = type == RelationshipType.ONE_TO_ONE,
+                            relationTarget = referenced.name
+                        )
                     )
-                )
             relationFieldId = field.id
+            ownsField = existing == null
         }
 
         val created =
@@ -154,7 +159,8 @@ class RelationshipService(
                     labels = labels,
                     inverseLabels = inverseLabels,
                     // the platform ensuring a declared model owns what it makes (ADR-081)
-                    declaredBy = actor.model
+                    declaredBy = actor.model,
+                    ownsField = ownsField
                 )
             )
         actor.record(audit, AdminEntity.RELATIONSHIP, created.id, AdminOperation.CREATE, null, snapshot(created))
@@ -231,10 +237,11 @@ class RelationshipService(
             relationship.relationFieldId?.let { fieldId ->
                 fields.findById(fieldId)?.let { field -> objects.findById(actor.organizationId, field.objectId)?.let { owner -> owner to field } }
             }
-        // the column sits on its object's table: a declared one keeps its fields (ADR-081)
-        column?.let { (owner, _) -> actor.requireMayChange(owner.declaredBy, "Object '${owner.name}'") }
+        // the column sits on its object's table: a declared one keeps its fields (ADR-081). an adopted one is not dropped
+        val dropped = column?.takeIf { relationship.ownsField }
+        dropped?.let { (owner, _) -> actor.requireMayChange(owner.declaredBy, "Object '${owner.name}'") }
         // postgres would drop a composite index or unique with the column while the metadata still lists it (ADR-036, ADR-037)
-        column?.let { (owner, field) ->
+        dropped?.let { (owner, field) ->
             FieldSets.blocking(field.name, owner)?.let { set ->
                 throw ConflictException(
                     "Field '${field.name}' of relationship '$name' is part of $set of '${owner.name}'. " +
@@ -246,7 +253,8 @@ class RelationshipService(
         val before = snapshot(relationship)
         val change = relationshipChange(relationship, AdminOperation.DELETE)
         relationship.joinTable?.let { schema.dropJoinTable(it) }
-        column?.let { (owner, field) ->
+        // an adopted field was there before the relationship: it stays, values and all (ADR-089)
+        column?.takeIf { relationship.ownsField }?.let { (owner, field) ->
             schema.dropColumn(owner, field)
             fields.delete(field.id)
         }
@@ -266,9 +274,28 @@ class RelationshipService(
             "target" to objects.findById(relationship.organizationId, relationship.targetObjectId)?.name,
             "fieldName" to relationship.relationFieldId?.let { fields.findById(it)?.name },
             "joinTable" to relationship.joinTable
-        ) + translations("labels" to relationship.labels, "inverseLabels" to relationship.inverseLabels) +
+        ) + (if (relationship.ownsField) emptyMap() else mapOf("ownsField" to false)) +
+            translations("labels" to relationship.labels, "inverseLabels" to relationship.inverseLabels) +
             // only when a declared model owns it, so an entry of a person's reads as before (ADR-081)
             (relationship.declaredBy?.let { mapOf("declaredBy" to it) } ?: emptyMap())
+
+    // an existing field a relationship may stand on: a RELATION to the referenced object that no other relationship uses,
+    // unique for a ONE_TO_ONE. anything else stays the conflict it always was (ADR-089)
+    private suspend fun adoptable(
+        field: CustomField,
+        owner: CustomObject,
+        referenced: CustomObject,
+        type: RelationshipType,
+        organizationId: UUID
+    ) {
+        fun refuse(reason: String): Nothing = throw ConflictException("Field '${field.name}' already exists on '${owner.name}' and $reason")
+        if (field.type != FieldType.RELATION) refuse("is not a RELATION field")
+        if (field.relationTargetObjectId != referenced.id) refuse("does not point to '${referenced.name}'")
+        if (type == RelationshipType.ONE_TO_ONE && !field.unique) refuse("is not unique, as a ONE_TO_ONE needs")
+        relationships.findForObject(organizationId, owner.id).firstOrNull { it.relationFieldId == field.id }?.let {
+            refuse("belongs to relationship '${it.name}'")
+        }
+    }
 
     // a relationship's change, told by its source object (ADR-066)
     private suspend fun relationshipChange(

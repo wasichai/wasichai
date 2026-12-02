@@ -261,6 +261,8 @@ class MetadataService(
                 indexed = request.indexed ?: existing.indexed,
                 // only how a wall time is read changes: the column keeps its instants (ADR-063)
                 timeZone = if (request.timeZone == null) existing.timeZone else FieldTimeZones.checked(existing.type, request.timeZone),
+                // later writes are rounded to it; stored values stay as they are (ADR-088)
+                scale = FieldScales.changed(existing.type, existing.scale, request.scale),
                 defaultValue = defaultValue,
                 labels = request.labels?.let { LocalizedTexts.checked(it, "labels") } ?: existing.labels,
                 descriptions = request.descriptions?.let { LocalizedTexts.checked(it, "descriptions") } ?: existing.descriptions,
@@ -309,7 +311,11 @@ class MetadataService(
             val owner = relationships.findForObject(actor.organizationId, obj.id).firstOrNull { it.relationFieldId == field.id }
             if (owner != null) {
                 throw ConflictException(
-                    "Field '$fieldName' belongs to relationship '${owner.name}'. Delete the relationship instead."
+                    if (owner.ownsField) {
+                        "Field '$fieldName' belongs to relationship '${owner.name}'. Delete the relationship instead."
+                    } else {
+                        "Field '$fieldName' carries relationship '${owner.name}'. Delete the relationship first; the field stays."
+                    }
                 )
             }
         }
@@ -519,6 +525,7 @@ class MetadataService(
                 editable = request.editable,
                 indexed = request.indexed,
                 timeZone = FieldTimeZones.checked(type, request.timeZone),
+                scale = FieldScales.checked(type, request.scale),
                 labels = LocalizedTexts.checked(request.labels, "labels"),
                 descriptions = LocalizedTexts.checked(request.descriptions, "descriptions"),
                 enumOptionLabels = LocalizedTexts.checkedOptions(request.enumOptionLabels, enumOptions, "enumOptionLabels"),

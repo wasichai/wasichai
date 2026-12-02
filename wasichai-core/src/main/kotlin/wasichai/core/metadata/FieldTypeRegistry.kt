@@ -162,6 +162,7 @@ class FieldTypeRegistry(
                 "editable",
                 "indexed",
                 "timeZone",
+                "scale",
                 "labels",
                 "descriptions",
                 "enumOptionLabels",

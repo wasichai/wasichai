@@ -389,6 +389,7 @@ class DeclaredModels(
             val enumOptions = declared.enumOptions?.map { it.trim() }?.filter { it.isNotEmpty() }
             val defaultValue = declared.defaultValue?.takeIf { it.isNotBlank() }
             val timeZone = FieldTimeZones.checked(current.type, declared.timeZone)
+            val scale = FieldScales.checked(current.type, declared.scale)
             val labels = LocalizedTexts.checked(declared.labels, "labels")
             val descriptions = LocalizedTexts.checked(declared.descriptions, "descriptions")
             val enumOptionLabels = LocalizedTexts.checkedOptions(declared.enumOptionLabels, enumOptions ?: current.enumOptions, "enumOptionLabels")
@@ -404,6 +405,7 @@ class DeclaredModels(
                     indexed = declared.indexed.takeIf { it != current.indexed },
                     // blank clears both
                     timeZone = if (timeZone != current.timeZone) timeZone ?: "" else null,
+                    scale = if (scale != current.scale) scale ?: FieldScales.CLEAR else null,
                     defaultValue = if (defaultValue != current.defaultValue) defaultValue ?: "" else null,
                     labels = labels.takeIf { it != current.labels },
                     descriptions = descriptions.takeIf { it != current.descriptions },

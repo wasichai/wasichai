@@ -24,6 +24,8 @@ data class FieldRequest(
     val indexed: Boolean = false,
     // a DATETIME field's IANA zone, e.g. "America/Lima" (ADR-063). blank or left out is none
     val timeZone: String? = null,
+    // a DECIMAL field's scale, 0..20: a write is rounded HALF_UP to it (ADR-088). left out is none
+    val scale: Int? = null,
     // per language tag (ADR-078): a blank text drops its language
     val labels: Map<String, String?>? = null,
     val descriptions: Map<String, String?>? = null,
@@ -75,6 +77,8 @@ data class UpdateFieldRequest(
     val indexed: Boolean? = null,
     // null leaves it, blank clears it, a name sets it (ADR-063)
     val timeZone: String? = null,
+    // null leaves it, -1 clears it, 0..20 sets it; no stored value is rewritten (ADR-088)
+    val scale: Int? = null,
     // checked as the type parses it; blank clears it (issue 60)
     val defaultValue: String? = null,
     // null leaves them, a map replaces them, {} clears them (ADR-078)
@@ -128,6 +132,8 @@ data class FieldResponse(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val indexed: Boolean = false,
     // same rule: only written when the field declares one (ADR-063)
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val timeZone: String? = null,
+    // same rule: only written when the DECIMAL field declares one (ADR-088)
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val scale: Int? = null,
     // per language tag, only written when some are stored, so a field without reads exactly as before (ADR-078)
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val labels: Map<String, String> = emptyMap(),
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val descriptions: Map<String, String> = emptyMap(),

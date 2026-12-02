@@ -403,8 +403,9 @@ class PhysicalTableRecordStore(
 
         query.filters.entries.forEachIndexed { index, (name, raw) ->
             val field = fieldOrFail(definition, name)
+            // a filter matches what is stored: never rounded to the field's scale (ADR-088)
             val value =
-                types.handler(field.type).toDatabase(field.copy(required = false), raw)
+                types.handler(field.type).toDatabase(field.copy(required = false, scale = null), raw)
                     ?: return@forEachIndexed
             conditions += "${SqlIdentifier.quote(field.columnName)} = :f$index"
             bindings["f$index"] = value

@@ -55,6 +55,15 @@ class MetadataJsonTest {
     }
 
     @Test
+    fun `a declared scale is written, and only then`() {
+        val tree = mapper.readTree(mapper.writeValueAsString(response(emptyMap()).copy(type = "DECIMAL", scale = 4)))
+        val none = mapper.readTree(mapper.writeValueAsString(response(emptyMap()).copy(type = "DECIMAL")))
+
+        assertThat(tree.get("scale").asInt()).isEqualTo(4)
+        assertThat(none.has("scale")).isFalse()
+    }
+
+    @Test
     fun `module properties are flattened, and a null one is still written`() {
         val tree = mapper.readTree(mapper.writeValueAsString(response(mapOf("geometry" to null, "other" to mapOf("srid" to 32718)))))
 

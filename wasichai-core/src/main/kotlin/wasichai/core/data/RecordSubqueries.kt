@@ -105,7 +105,8 @@ class RecordSubqueries(
         value: Any
     ): Any {
         val field = definition.fields.first { it.name == name }
-        return types.handler(field.type).toDatabase(field.copy(required = false), value)
+        // a criterion matches what is stored: never rounded to the field's scale (ADR-088)
+        return types.handler(field.type).toDatabase(field.copy(required = false, scale = null), value)
             ?: throw IllegalArgumentException("'$name' of '${definition.obj.name}' has no stored value for $value: use null for IS NULL")
     }
 

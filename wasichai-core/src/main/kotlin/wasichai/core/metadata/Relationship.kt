@@ -84,7 +84,9 @@ data class Relationship(
     val labels: LocalizedText = emptyMap(),
     val inverseLabels: LocalizedText = emptyMap(),
     // the app's declared model that owns it, null when a person made it (ADR-081)
-    val declaredBy: String? = null
+    val declaredBy: String? = null,
+    // false: its field was on the object before it and stays when it is deleted (ADR-089)
+    val ownsField: Boolean = true
 ) {
     // source and target are one object: a parent unit, a previous version, a duplicate-of
     val selfReferencing: Boolean get() = sourceObjectId == targetObjectId
@@ -92,7 +94,7 @@ data class Relationship(
 
 private const val RELATIONSHIP_COLUMNS =
     "id, organization_id, name, label, inverse_label, type, source_object_id, target_object_id, " +
-        "relation_field_id, join_table, translations::text AS translations, declared_by"
+        "relation_field_id, join_table, translations::text AS translations, declared_by, owns_field"
 
 @Repository
 class RelationshipRepository(
@@ -112,9 +114,9 @@ class RelationshipRepository(
                 """
                 INSERT INTO ${schemas.metadata}.relationships
                     (id, organization_id, name, label, inverse_label, type, source_object_id,
-                     target_object_id, relation_field_id, join_table, translations, declared_by)
+                     target_object_id, relation_field_id, join_table, translations, declared_by, owns_field)
                 VALUES (:id, :organizationId, :name, :label, :inverseLabel, :type, :sourceObjectId,
-                        :targetObjectId, :relationFieldId, :joinTable, CAST(:translations AS jsonb), :declaredBy)
+                        :targetObjectId, :relationFieldId, :joinTable, CAST(:translations AS jsonb), :declaredBy, :ownsField)
                 RETURNING $RELATIONSHIP_COLUMNS
                 """.trimIndent()
             ).bind("id", relationship.id)
@@ -129,6 +131,7 @@ class RelationshipRepository(
             .bindNullable("joinTable", relationship.joinTable)
             .bind("translations", translationsOf(relationship))
             .bindNullable("declaredBy", relationship.declaredBy)
+            .bind("ownsField", relationship.ownsField)
             .map(::map)
             .one()
             .awaitSingle()
@@ -228,7 +231,8 @@ class RelationshipRepository(
             joinTable = Rows.stringOrNull(row, "join_table"),
             labels = texts.texts("labels"),
             inverseLabels = texts.texts("inverseLabels"),
-            declaredBy = Rows.stringOrNull(row, "declared_by")
+            declaredBy = Rows.stringOrNull(row, "declared_by"),
+            ownsField = Rows.bool(row, "owns_field")
         )
     }
 }
