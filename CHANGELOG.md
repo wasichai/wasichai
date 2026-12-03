@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/wasichai/wasichai/compare/v2.3.3...v2.4.0) (2026-12-03)
+
+
+### Features
+
+* **core:** DECIMAL scale and relationships over an existing RELATION field ([#208](https://github.com/wasichai/wasichai/issues/208)) ([7d8bee5](https://github.com/wasichai/wasichai/commit/7d8bee56a22b391066ace87e0e97ec73d646d004))
+
 ## [2.3.3](https://github.com/wasichai/wasichai/compare/v2.3.2...v2.3.3) (2026-11-25)
 
 
