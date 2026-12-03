@@ -1,6 +1,6 @@
 # ADR-088: A DECIMAL field may declare its scale
 
-**Status**: proposed · 2026-12-02 · adds ADR-031 D62 ([ADR-031](0031-deliberate-deviations-from-sapgis.md))
+**Status**: accepted · 2026-12-02 · adds ADR-031 D62 ([ADR-031](0031-deliberate-deviations-from-sapgis.md))
 
 ## Context
 

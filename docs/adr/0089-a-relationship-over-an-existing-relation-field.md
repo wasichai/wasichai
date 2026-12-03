@@ -1,6 +1,6 @@
 # ADR-089: A relationship over an existing RELATION field
 
-**Status**: proposed · 2026-12-02 · adds ADR-031 D63 ([ADR-031](0031-deliberate-deviations-from-sapgis.md))
+**Status**: accepted · 2026-12-02 · adds ADR-031 D63 ([ADR-031](0031-deliberate-deviations-from-sapgis.md))
 
 ## Context
 
