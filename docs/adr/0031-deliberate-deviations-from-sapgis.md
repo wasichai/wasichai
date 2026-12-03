@@ -542,6 +542,16 @@ These are the only intended differences. Anything else that behaves differently 
   (`agent_user_settings`) ([ADR-087](0087-assistant-conversations-app-tools-and-model-per-user.md)). `/api/agent/ask` is
   unchanged. The three tables are known schema-parity deviations. Tested by `AgentAppExtensionsTest`,
   `AgentConversationApiTest` and `SchemaParityTest`.
+- **D62. A DECIMAL field may declare its scale.** The original stored whatever was written. Now a `DECIMAL` field may
+  declare `scale` (0 to 20) and every write is rounded `HALF_UP` to it; filters are not
+  ([ADR-088](0088-a-decimal-field-may-declare-its-scale.md)). `custom_fields.decimal_scale` and its constraint are known
+  schema-parity deviations, and the gis and files columns move one place. Tested by `FieldScalesTest`,
+  `FieldScaleApiTest`, `DeclaredModelApiTest` and `SchemaParityTest`.
+- **D63. A relationship may stand on an existing RELATION field.** The original always made the relationship's field,
+  and refused one that existed. Now an existing `RELATION` field to the other end is adopted, and deleting that
+  relationship keeps the field ([ADR-089](0089-a-relationship-over-an-existing-relation-field.md)).
+  `relationships.owns_field` is a known schema-parity deviation. Tested by `RelationshipApiTest`,
+  `DeclaredModelApiTest` and `SchemaParityTest`.
 
 **Kept on purpose, although they look like candidates.** Sections such as geometries stay out of audit diffs and
 automation payloads ([ADR-019](0019-a-geometry-is-a-field.md)). `RecordService` still opens no transaction of its

@@ -30,7 +30,9 @@ data class RelationshipResponse(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val labels: Map<String, String> = emptyMap(),
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val inverseLabels: Map<String, String> = emptyMap(),
     // the app's declared model that owns it (ADR-081). left out otherwise
-    @get:JsonInclude(JsonInclude.Include.NON_NULL) val declaredBy: String? = null
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val declaredBy: String? = null,
+    // false when it stands on a field the object already had (ADR-089). left out otherwise, so an entry reads as before
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val ownsField: Boolean? = null
 )
 
 // the same relationship as seen from one object: which object is on the other end, and how many.
@@ -70,7 +72,8 @@ class RelationshipMapper(
             joinTable = relationship.joinTable,
             labels = relationship.labels,
             inverseLabels = relationship.inverseLabels,
-            declaredBy = relationship.declaredBy
+            declaredBy = relationship.declaredBy,
+            ownsField = false.takeUnless { relationship.ownsField }
         )
 
     fun toResponse(side: RelatedSide): RelatedSideResponse =

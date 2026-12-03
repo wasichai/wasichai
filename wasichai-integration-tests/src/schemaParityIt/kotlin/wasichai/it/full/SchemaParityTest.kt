@@ -61,9 +61,17 @@ class SchemaParityTest : FullAppIntegrationTest() {
             // core's V18 adds time_zone, V19 translations and V20 audited too, so on a fresh database the gis columns
             // sit four places later, and the files columns two places later than before V19
             "column custom_fields.time_zone #20 text" to "ADR-031 D48: a DATETIME field's time zone",
-            "column custom_fields.geometry_type #23 text" to "ADR-031 D22, D48, D54, D56: shifted by indexed, time_zone, translations and audited",
-            "column custom_fields.srid #24 integer" to "ADR-031 D22, D48, D54, D56: shifted by indexed, time_zone, translations and audited",
-            "column custom_fields.dimension #25 integer" to "ADR-031 D22, D48, D54, D56: shifted by indexed, time_zone, translations and audited"
+            // and V24 decimal_scale: five places later
+            "column custom_fields.geometry_type #24 text" to GIS_SHIFT,
+            "column custom_fields.srid #25 integer" to GIS_SHIFT,
+            "column custom_fields.dimension #26 integer" to GIS_SHIFT,
+            // core's V24 (ADR-031 D62, ADR-088)
+            "column custom_fields.decimal_scale #23 smallint" to "ADR-031 D62: a DECIMAL field's scale",
+            "constraint custom_fields.custom_fields_decimal_scale_valid CHECK (((decimal_scale >= 0) AND (decimal_scale <= 20)))" to
+                "ADR-031 D62: a DECIMAL field's scale",
+            // core's V25 (ADR-031 D63, ADR-089)
+            "column relationships.owns_field #14 boolean NOT NULL DEFAULT true" to "ADR-031 D63: a relationship over an existing field",
+            "constraint relationships.relationships_owns_field_not_null NOT NULL owns_field" to "ADR-031 D63: a relationship over an existing field"
         ) +
             // what an object's record writes leave in the audit log (ADR-031 D56, ADR-079)
             listOf(
@@ -510,9 +518,9 @@ class SchemaParityTest : FullAppIntegrationTest() {
                     "$FIELD_TYPES])))",
                 "constraint custom_fields.custom_fields_type_valid CHECK ((type = ANY (ARRAY[" +
                     "$FIELD_TYPES, 'FILE'::text, 'IMAGE'::text])))",
-                // two places later, for translations (D54) and audited (D56)
-                "column custom_fields.file_max_bytes #26 bigint",
-                "column custom_fields.file_content_types #27 text",
+                // three places later, for translations (D54), audited (D56) and decimal_scale (D62)
+                "column custom_fields.file_max_bytes #27 bigint",
+                "column custom_fields.file_content_types #28 text",
                 "constraint custom_fields.custom_fields_file_max_bytes_valid CHECK (((file_max_bytes IS NULL) OR (file_max_bytes > 0)))",
                 "column stored_files.id #1 uuid NOT NULL",
                 "column stored_files.organization_id #2 uuid NOT NULL",
@@ -646,6 +654,8 @@ class SchemaParityTest : FullAppIntegrationTest() {
     }
 
     private companion object {
+        const val GIS_SHIFT = "ADR-031 D22, D48, D54, D56, D62: shifted by indexed, time_zone, translations, audited and decimal_scale"
+
         // how the catalog spells the built-in action list
         const val BUILT_IN_ACTIONS =
             "ARRAY['READ'::text, 'CREATE'::text, 'UPDATE'::text, 'DELETE'::text, 'MANAGE_METADATA'::text, 'MANAGE_ORGANIZATION'::text]"

@@ -97,6 +97,7 @@ class MetadataMapper(
             editable = field.editable,
             indexed = field.indexed,
             timeZone = field.timeZone,
+            scale = field.scale,
             labels = field.labels,
             descriptions = field.descriptions,
             enumOptionLabels = field.enumOptionLabels,

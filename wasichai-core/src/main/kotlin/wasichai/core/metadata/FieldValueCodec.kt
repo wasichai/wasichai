@@ -59,12 +59,15 @@ object FieldValueCodec {
                     else -> reject(field, "is not an integer")
                 }
             FieldType.DECIMAL ->
-                when (value) {
-                    is BigDecimal -> value
-                    is Number -> BigDecimal(value.toString())
-                    is String -> value.toBigDecimalOrNull() ?: reject(field, "is not a number")
-                    else -> reject(field, "is not a number")
-                }
+                FieldScales.rounded(
+                    field,
+                    when (value) {
+                        is BigDecimal -> value
+                        is Number -> BigDecimal(value.toString())
+                        is String -> value.toBigDecimalOrNull() ?: reject(field, "is not a number")
+                        else -> reject(field, "is not a number")
+                    }
+                )
             FieldType.BOOLEAN ->
                 when (value) {
                     is Boolean -> value

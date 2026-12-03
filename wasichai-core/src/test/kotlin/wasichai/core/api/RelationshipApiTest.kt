@@ -181,6 +181,84 @@ class RelationshipApiTest : WasichaiIntegrationTest() {
         assertThat(columnExists(predio, "titular")).isFalse()
     }
 
+    // issue 207, ADR-089: a relationship over the RELATION field the object already declares
+    @Test
+    fun `a relationship adopts an existing relation field, keeps it required, and leaves it when deleted`() {
+        addField(predio, mapOf("name" to "titular", "type" to "RELATION", "relationTarget" to contribuyente, "required" to true))
+        createRelationship("MANY_TO_ONE", predio, contribuyente, "titular")
+            .expectStatus()
+            .isCreated
+            .expectBody()
+            .jsonPath("$.fieldName")
+            .isEqualTo("titular")
+            .jsonPath("$.ownsField")
+            .isEqualTo(false)
+
+        val owner = createRecord(contribuyente, "nombre", "Ana")
+        // still required: the relationship did not remake it
+        client
+            .post()
+            .uri("/api/objects/$predio/records")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .bodyValue(mapOf("attributes" to mapOf("codigo" to "P-0")))
+            .exchange()
+            .expectStatus()
+            .isBadRequest
+        client
+            .post()
+            .uri("/api/objects/$predio/records")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .bodyValue(mapOf("attributes" to mapOf("codigo" to "P-1", "titular" to owner)))
+            .exchange()
+            .expectStatus()
+            .isCreated
+        related(contribuyente, owner, relationshipName)
+            .jsonPath("$.totalElements")
+            .isEqualTo(1)
+
+        // the field cannot go while the relationship stands on it
+        client
+            .delete()
+            .uri("/api/metadata/objects/$predio/fields/titular")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .exchange()
+            .expectStatus()
+            .isEqualTo(409)
+
+        client
+            .delete()
+            .uri("/api/relationships/$relationshipName")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .exchange()
+            .expectStatus()
+            .isNoContent
+        assertThat(columnExists(predio, "titular")).isTrue()
+        client
+            .get()
+            .uri("/api/objects/$predio/records?titular=$owner")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .exchange()
+            .expectStatus()
+            .isOk
+            .expectBody()
+            .jsonPath("$.totalElements")
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun `an existing field of another type, target or relationship is still a conflict`() {
+        val otro = uniqueName("otro")
+        createObject(otro, "Otro", "nombre")
+        addField(predio, mapOf("name" to "nota", "type" to "TEXT"))
+        addField(predio, mapOf("name" to "otro", "type" to "RELATION", "relationTarget" to otro))
+        addField(predio, mapOf("name" to "titular", "type" to "RELATION", "relationTarget" to contribuyente))
+        createRelationship("MANY_TO_ONE", predio, contribuyente, "nota").expectStatus().isEqualTo(409)
+        createRelationship("MANY_TO_ONE", predio, contribuyente, "otro").expectStatus().isEqualTo(409)
+        createRelationship("ONE_TO_ONE", predio, contribuyente, "titular").expectStatus().isEqualTo(409)
+        createRelationship("MANY_TO_ONE", predio, contribuyente, "titular").expectStatus().isCreated
+        createRelationship("MANY_TO_ONE", predio, contribuyente, "titular").expectStatus().isEqualTo(409)
+    }
+
     @Test
     fun `renaming the labels changes what each side reads`() {
         createRelationship("MANY_TO_ONE", predio, contribuyente, "titular").expectStatus().isCreated
@@ -328,6 +406,20 @@ class RelationshipApiTest : WasichaiIntegrationTest() {
                     fieldName?.let { put("fieldName", it) }
                 }
             ).exchange()
+    }
+
+    private fun addField(
+        objectName: String,
+        field: Map<String, Any>
+    ) {
+        client
+            .post()
+            .uri("/api/metadata/objects/$objectName/fields")
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .bodyValue(field)
+            .exchange()
+            .expectStatus()
+            .isCreated
     }
 
     private fun createObject(

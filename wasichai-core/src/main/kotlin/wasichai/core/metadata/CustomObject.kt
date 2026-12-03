@@ -82,6 +82,8 @@ data class CustomField(
     val indexed: Boolean = false,
     // a DATETIME field's IANA zone (ADR-063). the column keeps instants either way
     val timeZone: String? = null,
+    // a DECIMAL field's scale: a write is rounded HALF_UP to it (ADR-088). null keeps what is written
+    val scale: Int? = null,
     // label and description per language tag, and an ENUM option's text per option value. the stored value,
     // its check and validation never read them (ADR-078)
     val labels: LocalizedText = emptyMap(),

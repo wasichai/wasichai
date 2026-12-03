@@ -76,6 +76,21 @@ class DeclaredModelApiTest : WasichaiIntegrationTest() {
     }
 
     @Test
+    fun `a declared scale and a relationship over a declared required field are ensured`() {
+        objectOf(admin, COURSE)
+            .jsonPath("$.fields[?(@.name == 'precio')].scale")
+            .isEqualTo(2)
+        objectOf(admin, TOPIC)
+            .jsonPath("$.fields[?(@.name == 'curso')].required")
+            .isEqualTo(true)
+        get(admin, "/api/relationships")
+            .jsonPath("$[?(@.name == '$TOPIC_RELATIONSHIP')].fieldName")
+            .isEqualTo("curso")
+            .jsonPath("$[?(@.name == '$TOPIC_RELATIONSHIP')].ownsField")
+            .isEqualTo(false)
+    }
+
+    @Test
     fun `ensuring it again writes nothing, not even an admin entry`() {
         val organizationId = organizationOf(admin)
         val before = adminEntries(organizationId)
@@ -296,6 +311,8 @@ class DeclaredModelApiTest : WasichaiIntegrationTest() {
         const val PLAN = "dmtest_plan"
         const val COURSE = "dmtest_curso"
         const val RELATIONSHIP = "dmtest_plan_cursos"
+        const val TOPIC = "dmtest_tema"
+        const val TOPIC_RELATIONSHIP = "dmtest_curso_temas"
 
         val CATALOG =
             DeclaredModel(
@@ -312,7 +329,22 @@ class DeclaredModelApiTest : WasichaiIntegrationTest() {
                         CreateObjectRequest(
                             name = COURSE,
                             label = "Curso",
-                            fields = listOf(FieldRequest(name = "codigo", type = "TEXT", unique = true), FieldRequest(name = "creditos", type = "INTEGER"))
+                            fields =
+                                listOf(
+                                    FieldRequest(name = "codigo", type = "TEXT", unique = true),
+                                    FieldRequest(name = "creditos", type = "INTEGER"),
+                                    FieldRequest(name = "precio", type = "DECIMAL", scale = 2)
+                                )
+                        ),
+                        // its key declared as a required field, the relationship standing on it (issue 207, ADR-089)
+                        CreateObjectRequest(
+                            name = TOPIC,
+                            label = "Tema",
+                            fields =
+                                listOf(
+                                    FieldRequest(name = "titulo", type = "TEXT"),
+                                    FieldRequest(name = "curso", type = "RELATION", relationTarget = COURSE, required = true)
+                                )
                         )
                     ),
                 relationships =
@@ -324,6 +356,15 @@ class DeclaredModelApiTest : WasichaiIntegrationTest() {
                             source = PLAN,
                             target = COURSE,
                             fieldName = "plan"
+                        ),
+                        CreateRelationshipRequest(
+                            name = TOPIC_RELATIONSHIP,
+                            label = "Curso",
+                            inverseLabel = "Temas",
+                            type = "MANY_TO_ONE",
+                            source = TOPIC,
+                            target = COURSE,
+                            fieldName = "curso"
                         )
                     ),
                 actions = mapOf(COURSE to listOf(ObjectActionRequest("PUBLICAR", "Publicar")))

@@ -60,6 +60,8 @@ internal class MetadataSnapshots(
                 "indexed" to field.indexed,
                 "timeZone" to field.timeZone
             )
+        // only when set, so an entry of a field without it reads as before (ADR-088)
+        field.scale?.let { state["scale"] = it }
         // an installed field type's own columns, by column name
         if (field.attributes.isNotEmpty()) state["attributes"] = field.attributes
         // only when it says something, so an entry of a field without it reads as before (ADR-079)
