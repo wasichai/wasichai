@@ -2,6 +2,13 @@
 
 Newest first. Architectural reasoning lives in `docs/adr/`; this file records what shipped.
 
+## 2026-12-18 — ClusterLock keeps one session per replica
+
+`ClusterLock.tryLock` no longer opens a connection per lease. Every session lock of a replica lives on one connection
+outside the pool, kept until the context closes. A key this replica already holds is refused here, and a dead session
+is replaced on the next lock. A connection per lease leaked: r2dbc-postgresql leaves a DNS resolver behind for every
+new connection, and caja-backend's outbox loop, which locks every 10 s, ran out of heap every two days. ADR-090.
+
 ## 2026-12-02 — DECIMAL scale, and relationships over an existing field
 
 Core `V24` adds `custom_fields.decimal_scale`: a `DECIMAL` field may declare `scale` (0 to 20) on create, update
