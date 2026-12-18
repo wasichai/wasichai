@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.1](https://github.com/wasichai/wasichai/compare/v2.4.0...v2.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** r2dbc-postgresql 1.1.4, sin un resolvedor DNS filtrado por conexión ([#218](https://github.com/wasichai/wasichai/issues/218)) ([0de0772](https://github.com/wasichai/wasichai/commit/0de07723f7c19bb48e80314aa51c396d58847f99))
+
 ## [2.4.0](https://github.com/wasichai/wasichai/compare/v2.3.3...v2.4.0) (2026-12-03)
 
 
