@@ -2,6 +2,14 @@
 
 Newest first. Architectural reasoning lives in `docs/adr/`; this file records what shipped.
 
+## 2026-12-18 — r2dbc-postgresql floor at 1.1.4
+
+Boot `4.2.0` manages r2dbc-postgresql `1.1.3`, which builds a new DNS resolver group on every connection and never
+closes it (pgjdbc/r2dbc-postgresql#756): about 32 KiB of heap left behind per connection. An app whose `ClusterLock`
+leases ran every few seconds filled its heap with resolvers in a few days. `1.1.4.RELEASE` shares the resolver per
+event-loop group. The floor sits beside the SCRAM ones, in `wasichai.spring-module` and the BOM; drop it once Boot
+catches up.
+
 ## 2026-12-02 — DECIMAL scale, and relationships over an existing field
 
 Core `V24` adds `custom_fields.decimal_scale`: a `DECIMAL` field may declare `scale` (0 to 20) on create, update

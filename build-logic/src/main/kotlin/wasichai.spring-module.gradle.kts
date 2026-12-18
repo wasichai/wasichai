@@ -16,6 +16,8 @@ dependencies {
         // via r2dbc-postgresql / pgjdbc: channel-binding downgrade below 3.3
         api(lib("scram-client"))
         api(lib("scram-common"))
+        // a dns resolver leaked per connection below 1.1.4 (see libs.versions.toml)
+        api(lib("r2dbc-postgresql"))
     }
     api(lib("spring-boot-autoconfigure"))
     // Spring needs this for Kotlin constructor binding / @ConfigurationProperties classes

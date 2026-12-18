@@ -24,6 +24,7 @@ dependencies {
     constraints {
         api(libs.scram.client)
         api(libs.scram.common)
+        api(libs.r2dbc.postgresql)
         api(libs.guava)
         rootProject.subprojects
             .filter { it.name.startsWith("wasichai-") && it.name !in unpublished }
