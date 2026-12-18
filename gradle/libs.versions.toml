@@ -7,9 +7,9 @@ ktlintTool = "1.7.1"
 postgresqlJdbc = "42.7.15"
 flyway = "13.13.0"
 testcontainers = "2.0.5"
-embabel = "1.5.4"
+embabel = "1.5.5"
 # wasichai-files' S3-compatible store: optional, an app that uses it adds the s3 artifact itself
-awsSdk = "2.59.15"
+awsSdk = "2.60.2"
 # security floors over the spring boot bom: boot 4.2.0 still ships vulnerable patch versions. drop each once boot catches up.
 jackson2 = "2.23.0"
 jackson3 = "3.3.0"
