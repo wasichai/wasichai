@@ -37,11 +37,12 @@ A route of a module that is not installed answers `404` to an authenticated call
 ## Auth
 
 ```http
-POST /api/auth/login        { "email": "...", "password": "..." }  →  { token, expiresAt, user }
+POST /api/auth/login        { "email": "...", "password": "...", "organization"?: "slug" }  →  { token, expiresAt, user }
 GET  /api/auth/config       public → { "mode": "local" } or { "mode": "oidc", "issuer": "...", "clientId": "..." }
 POST /api/auth/token        { "clientId": "...", "clientSecret": "..." }  →  { token, expiresAt, serviceAccount }
 POST /api/auth/logout       → 204, every token the caller holds stops working (with revocation on)
 GET  /api/auth/me
+PUT  /api/auth/me/password   { "currentPassword": "...", "newPassword": "..." }  →  204, and sign in again (with revocation on)
 GET  /api/auth/me/permissions   what the caller may do with each object they can read
 GET  /api/auth/me/org-units     the caller's own organizational units (see below)
 GET  /api/auth/me/notifications  the caller's notifications, with wasichai-notifications (see below)
@@ -61,6 +62,13 @@ Signing in and out ([ADR-059](../adr/0059-token-revocation-login-limits-and-pass
   (always `false` in `local`). With `oidc`, `PUT /api/users/{id}` with `{ "unlink": true }` forgets that link, so a
   person whose realm account was recreated is linked again on the next sign-in with the verified email; it signs the
   user out like disabling and is audited as `unlinked`. In `local`, `unlink` (any value) is `400` on `unlink`.
+- **One email, several organizations.** An email is unique within an organization. When several have it, the password
+  picks the account; when it opens more than one, the answer is `400` naming `organization`, and the client sends the
+  organization's slug with the same credentials
+  ([ADR-090](../adr/0090-one-email-in-several-organizations-and-own-password.md)).
+- **Own password.** `PUT /api/auth/me/password` answers `204` and, with revocation on, ends every token the caller
+  holds, this one too. `400` names `currentPassword` when it is wrong and `newPassword` when it breaks the policy or
+  repeats the current one; `429` after `max-attempts` wrong ones; `403` for a service account; `404` with `oidc`.
 - **Logout.** `POST /api/auth/logout` takes the caller's token and answers `204`. With
   `wasichai.security.jwt.revocation=true` every token the caller was issued until then is refused from that moment
   (`401`); a new sign-in works at once. With revocation off (the default) it answers the same and the token keeps

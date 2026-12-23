@@ -127,3 +127,4 @@ supersedes it and says so in its status line.
 - [ADR-087: The assistant's conversations, an app's own tools and a model per user](0087-assistant-conversations-app-tools-and-model-per-user.md)
 - [ADR-088: A DECIMAL field may declare its scale](0088-a-decimal-field-may-declare-its-scale.md)
 - [ADR-089: A relationship over an existing RELATION field](0089-a-relationship-over-an-existing-relation-field.md)
+- [ADR-090: One email in several organizations, and a person's own password](0090-one-email-in-several-organizations-and-own-password.md)

@@ -552,6 +552,10 @@ These are the only intended differences. Anything else that behaves differently 
   relationship keeps the field ([ADR-089](0089-a-relationship-over-an-existing-relation-field.md)).
   `relationships.owns_field` is a known schema-parity deviation. Tested by `RelationshipApiTest`,
   `DeclaredModelApiTest` and `SchemaParityTest`.
+- **D64. One email may sign in to several organizations, and a person changes their own password.** The original looked
+  for one account per email and only an administrator set passwords. Now the password picks the account, `organization`
+  settles a tie, and `PUT /api/auth/me/password` exists
+  ([ADR-090](0090-one-email-in-several-organizations-and-own-password.md)). Tested by `OwnPasswordApiTest`.
 
 **Kept on purpose, although they look like candidates.** Sections such as geometries stay out of audit diffs and
 automation payloads ([ADR-019](0019-a-geometry-is-a-field.md)). `RecordService` still opens no transaction of its

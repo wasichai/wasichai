@@ -2,6 +2,14 @@
 
 Newest first. Architectural reasoning lives in `docs/adr/`; this file records what shipped.
 
+## 2026-12-23 — One email in several organizations, and a person's own password
+
+`POST /api/auth/login` signs in to the account the password opens when an email has one in several organizations, and
+takes an optional `organization` (the slug) for when it opens more than one (`400` naming it otherwise). It always runs
+a hash check. New `PUT /api/auth/me/password` `{ currentPassword, newPassword }` → `204`: the policy applies, wrong
+current passwords are limited like sign-ins, the caller's tokens are revoked and the admin trail says so; `404` with
+`oidc`. No schema change. ADR-090, ADR-031 D64.
+
 ## 2026-12-18 — r2dbc-postgresql floor at 1.1.4
 
 Boot `4.2.0` manages r2dbc-postgresql `1.1.3`, which builds a new DNS resolver group on every connection and never

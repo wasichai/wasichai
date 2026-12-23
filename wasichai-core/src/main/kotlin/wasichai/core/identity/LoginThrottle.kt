@@ -7,6 +7,7 @@ import wasichai.core.platform.WasichaiLoginProperties
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 // attempts on one key within its window, and when that window closes
 data class LoginAttempts(
@@ -96,6 +97,12 @@ class LoginThrottle(
         clientId: String,
         attempt: suspend () -> T
     ): T = guard(listOf("token:${clientId.trim().lowercase().take(MAX_KEY_PART)}" to properties.maxAttempts), attempt)
+
+    // PUT /api/auth/me/password: per user, wrong current passwords
+    suspend fun <T> passwordChange(
+        userId: UUID,
+        attempt: suspend () -> T
+    ): T = guard(listOf("password:$userId" to properties.maxAttempts), attempt)
 
     private suspend fun <T> guard(
         keys: List<Pair<String, Int>>,

@@ -44,6 +44,7 @@ no longer exists in its tenant. The marker moves when:
 - an administrator disables a user, sets a new password, replaces their roles, or deletes them;
 - an administrator disables a service account, replaces its roles, rotates its secret, or deletes it (a service
   account's marker is its backing user's);
+- the caller changes their own password (`PUT /api/auth/me/password`);
 - the caller calls `POST /api/auth/logout`: all of their own tokens, every device.
 
 Other users' tokens are never touched. The marker is written whether revocation is on or not (the switch only decides
@@ -85,7 +86,7 @@ least recently used dropped first); a cluster declares its own, backed by Postgr
 ### Password policy
 
 A `PasswordPolicy` bean (`fun check(password: String, user: UserInfo): List<String>`) judges every new password: user
-create, password change, and the administrator of a tenant being provisioned. Each broken rule is one `errors` entry
+create, password change by an administrator or by the person (`newPassword` there), and the administrator of a tenant being provisioned. Each broken rule is one `errors` entry
 on `password` (`adminPassword` when provisioning) of a `400`. The default, `ConfiguredPasswordPolicy`, reads
 `wasichai.security.password.*`: `min-length` (8), `require-uppercase`, `require-lowercase`, `require-digit`,
 `require-symbol` and `not-equal-email` (all `false`). Unconfigured it is the one rule there always was, with the same
@@ -129,7 +130,7 @@ organization in the token, several organizations, an organization this app does 
 unverified email), or a disabled account. The converter marks such a token with the claim `wasichai_denied`, and the
 chain refuses it before any endpoint.
 
-**What `oidc` turns off.** `POST /api/auth/login` and `POST /api/auth/logout` answer `404` (the realm signs in and
+**What `oidc` turns off.** `POST /api/auth/login`, `POST /api/auth/logout` and `PUT /api/auth/me/password` answer `404` (the realm signs in and
 out); but validation and authentication run before the handler, so a call may answer `400`, `401` or `403` before its
 `404`. `POST /api/users` and `POST /api/organizations` create people without a password, and a `password` or
 `adminPassword` in the request is `400`; `users.password_hash` may be null. `POST /api/auth/token` is unchanged, and

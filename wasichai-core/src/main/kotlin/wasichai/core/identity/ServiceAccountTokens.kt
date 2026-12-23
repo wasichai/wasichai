@@ -59,7 +59,7 @@ class ServiceAccountTokenService(
     private val db: DatabaseClient,
     private val schemas: WasichaiSchemas,
     private val roleQueries: RoleQueries,
-    private val passwordEncoder: PasswordEncoder,
+    passwordEncoder: PasswordEncoder,
     private val jwtService: JwtService,
     private val throttle: LoginThrottle
 ) {
@@ -72,8 +72,7 @@ class ServiceAccountTokenService(
         val tokensValidAfter: Instant?
     )
 
-    // hashed once, at startup, with the same encoder: an unknown id pays what a wrong secret pays, the first one too
-    private val decoyHash: String = passwordEncoder.encode(ServiceAccountSecrets.generate()) as String
+    private val hashes = HashCheck(passwordEncoder)
 
     // attempt limits per client id when wasichai.security.login.enabled (ADR-059)
     suspend fun token(
@@ -87,7 +86,8 @@ class ServiceAccountTokenService(
     ): ServiceTokenResponse {
         val id = runCatching { UUID.fromString(clientId.trim()) }.getOrNull()
         val account = id?.let { find(it) }
-        val matches = secretMatches(clientSecret, account?.secretHash, decoyHash)
+        // off the event loop: a public endpoint that hashes on netty's threads is a cheap way to stall the server
+        val matches = withContext(Dispatchers.Default) { hashes.matches(clientSecret, account?.secretHash) }
         if (account == null || !account.enabled || !matches) throw invalidCredentials()
         val roles = roleQueries.roleNamesOf(account.id)
         val issued =
@@ -105,19 +105,6 @@ class ServiceAccountTokenService(
             serviceAccount = ServiceAccountSummary(account.id.toString(), account.name, account.organizationId.toString(), roles)
         )
     }
-
-    // an encoder may throw on input it cannot hash (bcrypt past 72 bytes): that is a wrong secret, not a 500.
-    // off the event loop: a public endpoint that hashes on netty's threads is a cheap way to stall the server.
-    private suspend fun secretMatches(
-        secret: String,
-        hash: String?,
-        decoy: String
-    ): Boolean =
-        withContext(Dispatchers.Default) {
-            // no hash (unknown id, or a realm account): pay the check against the decoy, then mismatch
-            val matched = runCatching { passwordEncoder.matches(secret, hash ?: decoy) }.getOrDefault(false)
-            hash != null && matched
-        }
 
     // no tenant to filter by yet: the client id is the account's own id, unique across tenants
     private suspend fun find(id: UUID): Credentials? =
