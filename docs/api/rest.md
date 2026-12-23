@@ -709,7 +709,8 @@ POST   /api/objects/{object}/records/{id}/related/{relationship}            { "o
 DELETE /api/objects/{object}/records/{id}/related/{relationship}/{otherId}
 ```
 
-The read works from **either** end: from a plot it returns its owner, from the owner it returns their
+The read needs `READ` on both objects, as the other object's own list does (`403` otherwise,
+[ADR-091](../adr/0091-the-record-api-holds-both-ends-of-a-relationship.md)). It works from **either** end: from a plot it returns its owner, from the owner it returns their
 plots. Link and unlink apply to `MANY_TO_MANY` only — for the others, set the field on the record.
 
 The read takes the record list's paging and filters (`page`, `size`, `sort`, `dir`, `q`, field filters, `count=false`,
@@ -2128,7 +2129,7 @@ RFC 7807 `application/problem+json`:
 | 401 | missing or invalid token |
 | 403 | authenticated but lacking the object/action permission; a record write through the generic API on an `apiOnly` object; a person's value for a read-only field on `POST` or `PATCH` |
 | 404 | unknown object or record |
-| 409 | duplicate name; a repeated unique value (`errors[]` names its fields); changing or deleting an `appendOnly` record; a reference deleted meanwhile; changing the model an app declares |
+| 409 | duplicate name; a repeated unique value (`errors[]` names its fields); changing or deleting an `appendOnly` record; deleting a record a `required` field points at; a reference deleted meanwhile; changing the model an app declares |
 | 409 | an `Idempotency-Key` whose first request is still running, with `Retry-After` (`errors[]` names `Idempotency-Key`) |
 | 412 | `If-Match` no longer matches the record: someone wrote it since it was read (`errors[]` names `If-Match`) |
 | 422 | an `Idempotency-Key` sent before with another body or object (`errors[]` names `Idempotency-Key`) |

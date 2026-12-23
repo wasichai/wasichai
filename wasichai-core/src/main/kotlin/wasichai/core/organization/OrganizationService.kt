@@ -195,6 +195,18 @@ class OrganizationService(
         val organization = organizations.findById(user.organizationId)
         objects.findAll(user.organizationId).forEach { schema.dropTable(it) }
         joinTablesOf(user.organizationId).forEach { schema.dropJoinTable(it) }
+        // a RELATION field holds its target object (ON DELETE RESTRICT): gone before the cascade reaches the objects
+        db
+            .sql(
+                """
+                DELETE FROM ${schemas.metadata}.custom_fields
+                WHERE relation_target_object_id IS NOT NULL
+                  AND object_id IN (SELECT id FROM ${schemas.metadata}.custom_objects WHERE organization_id = :id)
+                """.trimIndent()
+            ).bind("id", user.organizationId)
+            .fetch()
+            .rowsUpdated()
+            .awaitSingle()
         db
             .sql("DELETE FROM ${schemas.metadata}.organizations WHERE id = :id")
             .bind("id", user.organizationId)

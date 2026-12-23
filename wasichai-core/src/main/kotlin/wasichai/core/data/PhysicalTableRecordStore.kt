@@ -8,6 +8,7 @@ import kotlinx.coroutines.reactive.awaitFirstOrNull
 import kotlinx.coroutines.reactive.awaitSingle
 import org.springframework.r2dbc.core.DatabaseClient
 import org.springframework.stereotype.Component
+import wasichai.core.common.ConflictException
 import wasichai.core.common.NotFoundException
 import wasichai.core.common.PageResponse
 import wasichai.core.common.ValidationException
@@ -218,7 +219,16 @@ class PhysicalTableRecordStore(
         return spec
             .fetch()
             .rowsUpdated()
+            .onErrorMap(::requiredReference)
             .awaitSingle() > 0
+    }
+
+    // ON DELETE SET NULL on a required RELATION column: the delete cannot clear it, so the record stays. the caller's
+    // conflict. a DELETE writes no column of its own, so a not-null violation can mean nothing else
+    private fun requiredReference(ex: Throwable): Throwable {
+        val state = generateSequence(ex) { it.cause }.filterIsInstance<R2dbcException>().firstOrNull()?.sqlState
+        if (state != NOT_NULL_VIOLATION) return ex
+        return ConflictException("Other records still point at this one through a required field; it cannot be deleted")
     }
 
     // pure, so it is tested directly: the version compare a write adds to its WHERE. updated_at in epoch
@@ -562,5 +572,6 @@ class PhysicalTableRecordStore(
 
         // sqlstate class 22: invalid_text_representation, invalid_datetime_format, numeric_value_out_of_range…
         private const val DATA_EXCEPTION = "22"
+        private const val NOT_NULL_VIOLATION = "23502"
     }
 }

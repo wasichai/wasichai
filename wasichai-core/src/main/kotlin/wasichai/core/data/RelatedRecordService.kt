@@ -77,6 +77,9 @@ class RelatedRecordService(
         val user = currentUser.require()
         val obj = metadata.loadDefinition(user.organizationId, objectName).obj
         currentUser.requirePermission(user, Actions.READ, obj.id)
+        // the rows are the other object's: the same READ its own list asks for (issue 210)
+        val far = relationshipService.side(relationship(user.organizationId, relationshipName), obj, direction).otherObject
+        currentUser.requirePermission(user, Actions.READ, far.id)
         val (visible, page) =
             relatedRows(
                 user.organizationId,

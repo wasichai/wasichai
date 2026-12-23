@@ -552,6 +552,10 @@ These are the only intended differences. Anything else that behaves differently 
   relationship keeps the field ([ADR-089](0089-a-relationship-over-an-existing-relation-field.md)).
   `relationships.owns_field` is a known schema-parity deviation. Tested by `RelationshipApiTest`,
   `DeclaredModelApiTest` and `SchemaParityTest`.
+- **D65. The record API holds both ends of a relationship to the same rules.** The original's related read asked for
+  `READ` on the starting object, and a delete a required field prevents was a `500`. Now the read asks for both and the
+  delete is a `409`; guards see only the object's own attributes, and an organization with `RELATION` fields can be
+  deleted ([ADR-091](0091-the-record-api-holds-both-ends-of-a-relationship.md)). Tested by `RecordApiConsistencyTest`.
 
 **Kept on purpose, although they look like candidates.** Sections such as geometries stay out of audit diffs and
 automation payloads ([ADR-019](0019-a-geometry-is-a-field.md)). `RecordService` still opens no transaction of its
