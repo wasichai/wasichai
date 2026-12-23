@@ -2,6 +2,14 @@
 
 Newest first. Architectural reasoning lives in `docs/adr/`; this file records what shipped.
 
+## 2026-12-23 — The record API holds both ends of a relationship to the same rules
+
+A related read (`GET .../related/{relationship}` and the assistant's `related_records`) needs `READ` on the other
+object too, `403` otherwise: grant both where a role relied on one. Keys an object does not have, still ignored on
+`POST` and `PUT`, no longer reach guards or value providers. Deleting a record a `required` `RELATION` field points at
+is a `409`, not a `500`. `DELETE /api/organizations/current` works when its objects point at each other. No schema
+change. ADR-091, ADR-031 D65 (issue 210).
+
 ## 2026-12-18 — r2dbc-postgresql floor at 1.1.4
 
 Boot `4.2.0` manages r2dbc-postgresql `1.1.3`, which builds a new DNS resolver group on every connection and never

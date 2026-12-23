@@ -495,15 +495,16 @@ class RecordService(
     ): Creation {
         val definition = write.definition
         val sections = installed(request.sections)
+        val sent = known(definition, request.attributes)
         // only what the caller sent is theirs to be refused; a default is the field's own value (issue 60),
         // and what a provider fixes the server's (ADR-077). a key it fixes counts as sent, so no default beats it
-        rejectUnwritable(definition, fieldAccess, request.attributes, sections)
-        val fixed = values.fixedFor(definition, request.attributes, write.caller.user, types)
+        rejectUnwritable(definition, fieldAccess, sent, sections)
+        val fixed = values.fixedFor(definition, sent, write.caller.user, types)
         // a read-only field (editable: false) is the server's: a person's value is refused, the platform's lands (issue 166)
-        if (write.caller.user != null) rejectReadOnly(definition, request.attributes, fixed.keys)
+        if (write.caller.user != null) rejectReadOnly(definition, sent, fixed.keys)
         rejectUnwritableRequired(definition, fieldAccess, fixed.keys)
-        val written = definition.writableBy(fieldAccess).writing(fixed.keys + write.caller.readOnlyWrites(definition, request.attributes))
-        val (target, attributes) = FieldDefaults.applied(written, request.attributes + fixed, types)
+        val written = definition.writableBy(fieldAccess).writing(fixed.keys + write.caller.readOnlyWrites(definition, sent))
+        val (target, attributes) = FieldDefaults.applied(written, sent + fixed, types)
         return Creation(target, attributes, sections)
     }
 
@@ -628,13 +629,14 @@ class RecordService(
         // a person's PUT ignores what it cannot write by metadata; a PATCH names only what it means to change, so it says.
         // the platform writes a read-only field it sends, either way (issue 166)
         if (partial) rejectUnknownOrReadOnly(definition, request.attributes, readOnlyAllowed = caller.user == null)
-        rejectUnwritable(definition, fieldAccess, request.attributes, sections)
+        val asked = known(definition, request.attributes)
+        rejectUnwritable(definition, fieldAccess, asked, sections)
         val workflow = workflows.stateOf(caller.organizationId, definition.obj.id)
         val before =
             store.findById(definition, caller.organizationId, id, caller.ownerFilter(), workflow.attached, caller.scope(definition))
                 ?: throw NotFoundException("Record $id does not exist")
         // a guard judges what the record will hold: a PATCH shows it as the PUT of the same change would
-        val sent = if (partial) before.attributes + request.attributes else request.attributes
+        val sent = if (partial) before.attributes + asked else asked
         write.guard(RecordChangeKind.UPDATED, id, before = before.attributes, attributes = sent, reader = caller.user)
         // locked fields keep their stored value: a full-replace PUT must not blank them. a PATCH locks every
         // field it did not send. the state is untouched here: it only moves through a transition. a read-only
@@ -642,13 +644,13 @@ class RecordService(
         val target =
             definition
                 .writableBy(fieldAccess)
-                .let { if (partial) it.lockedBut(request.attributes.keys) else it }
-                .writing(caller.readOnlyWrites(definition, request.attributes))
+                .let { if (partial) it.lockedBut(asked.keys) else it }
+                .writing(caller.readOnlyWrites(definition, asked))
         val updated =
             if (expectedUpdatedAt == null) {
-                store.update(target, caller.organizationId, caller.userId, id, request.attributes, sections, workflow.attached)
+                store.update(target, caller.organizationId, caller.userId, id, asked, sections, workflow.attached)
             } else {
-                store.updateIfUnchanged(target, caller.organizationId, caller.userId, id, request.attributes, sections, workflow.attached, expectedUpdatedAt)
+                store.updateIfUnchanged(target, caller.organizationId, caller.userId, id, asked, sections, workflow.attached, expectedUpdatedAt)
                     ?: throw caller.staleOrMissing(definition, id)
             }
         // before is a full read; after must be one too, or every locked field reads as cleared (ADR-0025)
@@ -886,6 +888,16 @@ class RecordService(
 
     // sections no installed type owns are ignored, like any unknown property
     private fun installed(sections: Map<String, Map<String, Any?>>) = sections.filterKeys { it in types.sections }
+
+    // a POST or PUT may name keys the object does not have, and they are ignored: here, so that a guard, a value
+    // provider and the store all see the same attributes. a PATCH refuses them instead (ADR-051)
+    private fun known(
+        definition: ObjectDefinition,
+        attributes: Map<String, Any?>
+    ): Map<String, Any?> {
+        val names = definition.fields.mapTo(HashSet()) { it.name }
+        return if (attributes.keys.all { it in names }) attributes else attributes.filterKeys { it in names }
+    }
 
     // dropping the value silently would let the caller believe the edit landed. a section field is
     // a field, so its write permission is the field's: checking only `attributes` would let a locked
