@@ -14,7 +14,9 @@ import wasichai.core.common.NotFoundException
 
 data class LoginRequest(
     @field:NotBlank val email: String,
-    @field:NotBlank val password: String
+    @field:NotBlank val password: String,
+    // the organization's slug. only needed when the same email and password open more than one (ADR-090)
+    val organization: String? = null
 )
 
 // oidc: the realm signs people in and out, so login and logout are not there (404)
@@ -33,7 +35,7 @@ class AuthController(
         http: ServerHttpRequest
     ): LoginResponse {
         localOnly()
-        return authService.login(request.email, request.password, clientAddress(http))
+        return authService.login(request.email, request.password, clientAddress(http), request.organization)
     }
 
     // the caller's own tokens, all of them. effective with wasichai.security.jwt.revocation (ADR-059)

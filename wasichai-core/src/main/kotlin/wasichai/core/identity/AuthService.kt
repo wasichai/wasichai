@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import wasichai.core.common.UnauthorizedException
+import wasichai.core.common.ValidationException
 import java.time.Instant
 
 data class LoginResponse(
@@ -27,19 +28,24 @@ data class UserSummary(
 class AuthService(
     private val users: UserRepository,
     private val roleQueries: RoleQueries,
-    private val passwordEncoder: PasswordEncoder,
+    passwordEncoder: PasswordEncoder,
     private val jwtService: JwtService,
     private val throttle: LoginThrottle,
     private val revocation: TokenRevocation
 ) {
-    // clientAddress: the request's remote address, the key of the per-client limit
+    private val hashes = HashCheck(passwordEncoder)
+
+    // clientAddress: the request's remote address, the key of the per-client limit.
+    // organization: the slug of the account's organization, needed only when the same email and password open several
     suspend fun login(
         email: String,
         password: String,
-        clientAddress: String? = null
+        clientAddress: String? = null,
+        organization: String? = null
     ): LoginResponse {
         val normalized = email.trim().lowercase()
-        return throttle.login(normalized, clientAddress) { authenticate(normalized, password) }
+        val slug = organization?.trim()?.lowercase()?.ifEmpty { null }
+        return throttle.login(normalized, clientAddress) { authenticate(normalized, password, slug) }
     }
 
     // every token the caller holds stops working, with revocation on. the marker moves either way
@@ -49,15 +55,16 @@ class AuthService(
 
     private suspend fun authenticate(
         email: String,
-        password: String
+        password: String,
+        organization: String?
     ): LoginResponse {
-        val user = users.findByEmail(email) ?: throw invalidCredentials()
-        // bcrypt is slow on purpose: off the event loop, or a burst of logins stalls every request
-        // no hash: a provider-only user. same answer as a wrong password, and no bcrypt run
-        val hash = user.passwordHash ?: throw invalidCredentials()
-        if (!user.enabled || !withContext(Dispatchers.Default) { passwordEncoder.matches(password, hash) }) {
-            throw invalidCredentials()
+        // an email is unique per organization, so it may name several accounts: the password says which (ADR-090)
+        val matching = users.findAllByEmail(email, organization).filter { it.passwordHash != null && it.enabled }.matching(password)
+        if (matching.isEmpty()) throw invalidCredentials()
+        if (matching.size > 1) {
+            throw ValidationException("The account exists in more than one organization", "organization", "is required: the organization's slug")
         }
+        val user = matching.single()
         val roles = roleQueries.roleNamesOf(user.id)
         val issued = jwtService.issue(user, roles)
         return LoginResponse(
@@ -73,6 +80,14 @@ class AuthService(
                 )
         )
     }
+
+    // the accounts this password opens. always at least one hash check, against a decoy when there is no account to check.
+    // bcrypt is slow on purpose: off the event loop, or a burst of logins stalls every request
+    private suspend fun List<User>.matching(password: String): List<User> =
+        withContext(Dispatchers.Default) {
+            if (isEmpty()) hashes.matches(password, null)
+            filter { hashes.matches(password, it.passwordHash) }
+        }
 
     // same error for unknown user and bad password. no account probing.
     private fun invalidCredentials() = UnauthorizedException("Invalid email or password")

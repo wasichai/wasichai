@@ -16,7 +16,10 @@ import wasichai.core.admin.UserAdminController
 import wasichai.core.admin.UserOrgUnitsController
 import wasichai.core.identity.AdminAudit
 import wasichai.core.identity.CurrentUser
+import wasichai.core.identity.LoginThrottle
 import wasichai.core.identity.OrgUnitDirectory
+import wasichai.core.identity.OwnPasswordController
+import wasichai.core.identity.OwnPasswordService
 import wasichai.core.identity.PasswordPolicy
 import wasichai.core.identity.TokenRevocation
 import wasichai.core.metadata.CustomFieldRepository
@@ -51,6 +54,27 @@ class WasichaiAdminAutoConfiguration {
         revocation: TokenRevocation,
         identity: WasichaiIdentityProperties
     ): AdminService = AdminService(db, metadata, actions, passwordEncoder, currentUser, schemas, audit, passwordPolicy, revocation, identity.isOidc)
+
+    // here, not with the other auth beans: it writes to the admin trail
+    @Bean
+    @ConditionalOnMissingBean
+    fun ownPasswordService(
+        db: DatabaseClient,
+        schemas: WasichaiSchemas,
+        passwordEncoder: PasswordEncoder,
+        passwordPolicy: PasswordPolicy,
+        revocation: TokenRevocation,
+        audit: AdminAudit
+    ): OwnPasswordService = OwnPasswordService(db, schemas, passwordEncoder, passwordPolicy, revocation, audit)
+
+    @Bean
+    @ConditionalOnMissingBean
+    fun ownPasswordController(
+        passwords: OwnPasswordService,
+        throttle: LoginThrottle,
+        currentUser: CurrentUser,
+        identity: WasichaiIdentityProperties
+    ): OwnPasswordController = OwnPasswordController(passwords, throttle, currentUser, identity.isOidc)
 
     // how DeclaredModels reaches the role methods above: metadata may not call admin (ADR-085)
     @Bean
